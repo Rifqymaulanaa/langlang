@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <link rel="icon" type="image/jpeg" href="logo.jpeg">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Tour 360° — Langlang</title>
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <style>
+    /* Fullscreen view style */
+    .vt-wrapper {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - var(--navbar-height));
+      background-color: #0f172a;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+    }
+
+    .vt-viewer-pane {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      overflow: hidden;
+    }
+
+    .vt-viewer-pane:active {
+      cursor: grabbing;
+    }
+
+    /* 3D Panorama Simulation Sphere (Cylinder) */
+    .vt-panorama-canvas {
+      position: absolute;
+      width: 300%; /* Triple width to allow dragging */
+      height: 100%;
+      top: 0;
+      left: -100%; /* Centered initially */
+      background: linear-gradient(135deg, #1b6b3a, #6fcf3d);
+      transition: transform 0.1s ease-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    /* Immersive details on background */
+    .panorama-bg-art {
+      width: 100%;
+      height: 100%;
+      background-size: cover;
+      background-position: center;
+      position: absolute;
+      top: 0;
+      left: 0;
+      opacity: 0.85;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    /* Hotspots floating in scene */
+    .vt-hotspot {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      background-color: var(--white);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-green);
+      box-shadow: var(--shadow-lg);
+      cursor: pointer;
+      z-index: 50;
+      transition: var(--transition-normal);
+      border: 2px solid var(--accent-lime);
+    }
+
+    .vt-hotspot:hover {
+      transform: scale(1.15);
+      background-color: var(--accent-lime);
+      color: var(--white);
+    }
+
+    /* Info Overlay Side Panel */
+    .vt-panel {
+      background: rgba(26, 26, 46, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--white);
+      padding: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 100;
+    }
+
+    .scene-thumbnail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: var(--space-2);
+    }
+
+    .scene-thumb {
+      border-radius: var(--radius-md);
+      border: 2px solid transparent;
+      padding: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--gray-300);
+      cursor: pointer;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: var(--transition-fast);
+    }
+
+    .scene-thumb.active, .scene-thumb:hover {
+      border-color: var(--accent-lime);
+      background: rgba(111, 207, 61, 0.1);
+      color: var(--white);
+    }
+
+    /* Tutorial Gesture Hand Overlay */
+    .vt-tutorial-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--white);
+      text-align: center;
+      opacity: 1;
+      pointer-events: none;
+      transition: opacity 0.8s ease-out;
+    }
+
+    .vt-hand-icon {
+      width: 64px;
+      height: 64px;
+      fill: none;
+      stroke: var(--white);
+      stroke-width: 2;
+      animation: swipe-hand 2s ease-in-out infinite;
+    }
+
+    @keyframes swipe-hand {
+      0%, 100% { transform: translateX(-40px) rotate(-10deg); }
+      50% { transform: translateX(40px) rotate(10deg); }
+    }
+
+    /* Hotspot Detail Tooltip overlay */
+    .hotspot-tooltip {
+      position: absolute;
+      background: var(--white);
+      color: var(--deep-charcoal);
+      border-radius: var(--radius-md);
+      padding: var(--space-2);
+      width: 240px;
+      box-shadow: var(--shadow-xl);
+      border: 1px solid var(--gray-200);
+      z-index: 1000;
+      display: none;
+      pointer-events: all;
+    }
+
+    .hotspot-tooltip-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+      color: var(--primary-green);
+    }
+
+    .hotspot-tooltip-desc {
+      font-size: 0.8rem;
+      color: var(--gray-600);
+      line-height: 1.4;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .vt-wrapper { grid-template-columns: 1fr; height: calc(100vh - var(--navbar-mobile-height) - var(--navbar-mobile-height)); }
+      .vt-panel { border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.1); height: auto; justify-content: flex-start; gap: var(--space-2); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header Placeholder -->
+  <div id="header-placeholder"></div>
+
+  <!-- Fullscreen Immersive Wrapper -->
+  <div class="vt-wrapper">
+    
+    <!-- Left: Virtual Reality Viewer (P0) -->
+    <div class="vt-viewer-pane" id="vt-drag-area">
+      
+      <!-- Tutorial Gesture overlay (PRD 4.4) -->
+      <div class="vt-tutorial-overlay" id="vt-tutorial">
+        <svg class="vt-hand-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 11c0-1.1-.9-2-2-2s-2 .9-2 2v4.5l-2.1-.6c-.7-.2-1.4.1-1.8.7-.3.5-.2 1.2.3 1.6l4.2 3.6c.4.3.9.5 1.4.5h6c1.1 0 2-.9 2-2V13c0-1.1-.9-2-2-2s-2 .9-2 2v-2c0-1.1-.9-2-2-2s-2 .9-2 2v-4c0-1.1-.9-2-2-2s-2 .9-2 2v7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3 style="color: var(--white); margin-top: var(--space-2);">Seret Layar ke Kiri atau Kanan</h3>
+        <p style="color: var(--gray-300); font-size: 0.9rem; margin-top: 4px;">Untuk memutar sudut pandang panorama 360°</p>
+      </div>
+
+      <!-- Moving Canvas (3D Cylinder view simulator) -->
+      <div class="vt-panorama-canvas" id="vt-canvas">
+        <div class="panorama-bg-art" id="vt-bg-layer">
+          
+          <!-- Interactive Hotspots will be dynamically placed relative to percentage width of panorama -->
+          
+        </div>
+      </div>
+
+      <!-- Floating hotspot detail tooltip -->
+      <div class="hotspot-tooltip" id="vt-tooltip">
+        <button class="popup-close" id="vt-tooltip-close" style="width:16px; height:16px; top:6px; right:6px; font-size: 0.6rem;">&times;</button>
+        <div class="hotspot-tooltip-title" id="vt-tooltip-title">Flora Endemik</div>
+        <div class="hotspot-tooltip-desc" id="vt-tooltip-desc">Detail deskripsi hotspot.</div>
+      </div>
+
+    </div>
+
+    <!-- Right: Scene Selectors & Info Panel (P0) -->
+    <aside class="vt-panel">
+      <!-- Top info -->
+      <div>
+        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
+          <span class="badge badge-eco">Virtual 360°</span>
+          <span class="badge badge-cuaca" id="vt-panel-temp">26°C</span>
+        </div>
+        
+        <h2 id="vt-dest-name" style="color: var(--white); font-size: 1.6rem; margin-bottom: 8px;">Nama Destinasi</h2>
+        
+        <p id="vt-dest-loc" style="font-size: 0.85rem; color: var(--gray-400); margin-bottom: var(--space-2); display: flex; align-items: center; gap: 4px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>Lokasi Desa</span>
+        </p>
+        
+        <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: var(--space-2); margin-top: var(--space-2);">
+          <label class="form-label" style="color: var(--gray-300); font-size: 0.85rem;">Pilih Sudut Pandang:</label>
+          <div class="scene-thumbnail-grid" id="vt-scenes-thumbs">
+            <!-- Scene thumbnail buttons will be injected by virtual-tour.js -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom action button -->
+      <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: var(--space-2); margin-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-1);">
+        <div style="font-size: 0.8rem; color: var(--gray-400); text-align: center;">Tertarik mengunjungi langsung?</div>
+        <a href="" class="btn btn-primary btn-full" id="vt-order-ticket-btn">Pesan Tiket Sekarang</a>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/virtual-tour.js"></script>
+</body>
+</html>
